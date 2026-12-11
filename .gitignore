@@ -7,3 +7,4 @@ adafruit-circuitpython-bundle-*/
 *.bak
 boot_a0bd514.py
 code_rtc_v4.py
+patch_pico.py
