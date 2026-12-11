@@ -11,6 +11,7 @@ import usb_hid
 import usb_cdc
 import rtc
 import adafruit_ssd1306
+import adafruit_ds3231
 import microcontroller
 import scriptengine
 from adafruit_hid.keyboard import Keyboard
@@ -48,6 +49,14 @@ button15.switch_to_input(pull=digitalio.Pull.UP)
 
 i2c = busio.I2C(scl=board.GP5, sda=board.GP4, frequency=400_000)
 display = adafruit_ssd1306.SSD1306_I2C(128, 64, i2c, addr=0x3C)
+
+try:
+    hw_rtc = adafruit_ds3231.DS3231(i2c)
+except Exception as error:
+    hw_rtc = None
+    print("RTC:", error)
+
+_sys_rtc = rtc.RTC()
 
 mouse_device = None
 for device in usb_hid.devices:
@@ -625,6 +634,11 @@ def receive_time():
             rtc.RTC().datetime = time.struct_time(
                 (year, month, day, hour, minute, second, -1, -1, -1))
             time_synced = True
+            if hw_rtc is not None:
+                try:
+                    hw_rtc.datetime = time.localtime()
+                except Exception as error:
+                    print("Blad zapisu RTC:", error)
             status = "Czas ustawiony"
             port.write(b"OK\n")
 
@@ -654,6 +668,18 @@ delay15 = 0.45
 both_latched = False
 buttons_changed_at = time.monotonic()
 last_refresh = -1.0
+
+if hw_rtc is not None:
+    try:
+        _t = hw_rtc.datetime
+        if 2020 <= _t.tm_year <= 2099:
+            _sys_rtc.datetime = _t
+            time_synced = True
+            status = "Czas z RTC"
+        else:
+            print("RTC bez waznego czasu:", _t.tm_year)
+    except Exception as error:
+        print("Blad odczytu RTC:", error)
 
 boot_reason = microcontroller.nvm[0]
 if boot_reason in (1, 2):
